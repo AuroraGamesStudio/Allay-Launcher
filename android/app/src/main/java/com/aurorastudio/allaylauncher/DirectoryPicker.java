@@ -103,6 +103,10 @@ public class DirectoryPicker {
 
         final File current = dir;
         List<String> names = new ArrayList<>();
+        final File parent = current.getParentFile();
+        if (parent != null && !parent.equals(current)) {
+            names.add("⬆ 上级目录");
+        }
         File[] children = current.listFiles(File::isDirectory);
         if (children != null) {
             Arrays.sort(children, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
@@ -114,11 +118,19 @@ public class DirectoryPicker {
         }
 
         AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setTitle("选择游戏目录");
-        builder.setMessage(current.getAbsolutePath());
+        builder.setTitle("选择游戏目录：" + current.getName());
         builder.setAdapter(
                 new android.widget.ArrayAdapter<>(activity, android.R.layout.simple_list_item_1, names),
-                (dialog, which) -> openDialog(activity, new File(current, names.get(which)).getAbsolutePath(), callback));
+                (dialog, which) -> {
+                    String picked = names.get(which);
+                    File next;
+                    if (picked.startsWith("⬆")) {
+                        next = parent;
+                    } else {
+                        next = new File(current, picked);
+                    }
+                    if (next != null) openDialog(activity, next.getAbsolutePath(), callback);
+                });
         builder.setPositiveButton("使用此目录", (d, w) -> callback.onResult(current.getAbsolutePath()));
         builder.setNeutralButton("新建文件夹", (d, w) -> askNewFolder(activity, current, callback));
         builder.setNegativeButton("取消", (d, w) -> callback.onResult(null));

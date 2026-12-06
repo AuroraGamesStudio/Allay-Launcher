@@ -1,6 +1,6 @@
 {
   "name": "allay-launcher",
-  "version": "1.0.1-19",
+  "version": "1.0.1-20",
   "description": "Allay Launcher（愉悦启动器）— 一个我的世界启动器",
   "main": "electron/main.js",
   "author": "AuroraStudio",

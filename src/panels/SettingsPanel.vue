@@ -20,7 +20,7 @@
       <div class="muted label">{{ t('settings.gameDir') }}</div>
       <div class="row">
         <TextBox class="grow" :Text="minecraftRoot" @update:Text="minecraftRoot = $event" />
-        <Button :Content="t('common.browse')" @Click="browseRoot" />
+        <Button class="dir-browse" :Content="t('common.browse')" @Click="browseRoot" />
       </div>
       <div v-if="isAndroid" class="muted hint">{{ t('settings.gameDirAndroidHint') }}</div>
       <div v-if="isAndroid" class="row" style="margin-top:8px">
@@ -340,6 +340,7 @@ async function save() {
 .label { margin: 16px 0 6px; color: var(--text-secondary); }
 .hint { font-size: 11px; margin-top: 4px; color: var(--text-tertiary, var(--text-secondary)); }
 .row { display: flex; gap: 8px; align-items: center; }
+.row :deep(.dir-browse) { flex: 0 0 auto; white-space: nowrap; }
 .grow { flex: 1; min-width: 0; }
 .full { width: 100%; }
 .opt { margin-top: 12px; }
