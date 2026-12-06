@@ -317,7 +317,8 @@ const zhCN = {
 
   'settings.title': '设置',
   'settings.gameDir': '游戏目录 (.minecraft)',
-  'settings.gameDirAndroidHint': 'Android 端使用应用内部游戏目录，不可修改',
+  'settings.gameDirAndroidHint': '安卓端可自定义游戏目录（建议放在 /storage/emulated/0 下）；写入应用私有目录以外的位置需要「所有文件访问权限」。修改后新建的版本会下载到新目录，旧数据不会自动迁移。',
+  'settings.grantAllFiles': '授予「所有文件访问权限」',
   'settings.javaPath': 'Java 路径（留空自动探测）',
   'settings.javaPlaceholder': '留空则自动探测',
   'settings.maxMemory': '最大内存',
@@ -616,7 +617,8 @@ const enUS = {
 
   'settings.title': 'Settings',
   'settings.gameDir': 'Game folder (.minecraft)',
-  'settings.gameDirAndroidHint': 'On Android the game folder is fixed inside the app and cannot be changed',
+  'settings.gameDirAndroidHint': 'On Android you can pick your own game folder (put it under /storage/emulated/0); writing outside the app folder needs the “All files access” permission. New versions download into the new folder — existing data is not migrated automatically.',
+  'settings.grantAllFiles': 'Grant “All files access”',
   'settings.javaPath': 'Java path (auto-detect when empty)',
   'settings.javaPlaceholder': 'Auto-detect when empty',
   'settings.maxMemory': 'Max memory',

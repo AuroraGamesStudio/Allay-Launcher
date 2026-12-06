@@ -19,10 +19,13 @@
 
       <div class="muted label">{{ t('settings.gameDir') }}</div>
       <div class="row">
-        <TextBox class="grow" :Text="minecraftRoot" :IsReadOnly="isAndroid" @update:Text="minecraftRoot = $event" />
-        <Button v-if="!isAndroid" :Content="t('common.browse')" @Click="browseRoot" />
+        <TextBox class="grow" :Text="minecraftRoot" @update:Text="minecraftRoot = $event" />
+        <Button :Content="t('common.browse')" @Click="browseRoot" />
       </div>
       <div v-if="isAndroid" class="muted hint">{{ t('settings.gameDirAndroidHint') }}</div>
+      <div v-if="isAndroid" class="row" style="margin-top:8px">
+        <Button :Content="t('settings.grantAllFiles')" @Click="requestAllFiles" />
+      </div>
 
       <template v-if="!isAndroid">
         <div class="muted label">{{ t('settings.javaPath') }}</div>
@@ -272,8 +275,22 @@ async function onLanguageSel(e) {
 }
 
 async function browseRoot() {
-  const dir = await window.electronAPI?.openDirectoryPicker()
-  if (dir) minecraftRoot.value = Array.isArray(dir) ? dir[0] : dir
+  try {
+    const dir = isAndroid
+      ? await window.electronAPI?.pickDirectory?.(minecraftRoot.value || '')
+      : await window.electronAPI?.openDirectoryPicker()
+    if (dir) minecraftRoot.value = Array.isArray(dir) ? dir[0] : dir
+  } catch (e) {
+    status.value = String(e?.message || e)
+  }
+}
+
+async function requestAllFiles() {
+  try {
+    await window.electronAPI?.requestAllFilesAccess?.()
+  } catch (e) {
+    status.value = String(e?.message || e)
+  }
 }
 async function browseJava() {
   const files = await window.electronAPI?.openFilePicker([{ name: 'Java', extensions: ['exe'] }])
@@ -281,6 +298,20 @@ async function browseJava() {
 }
 
 async function save() {
+  // Android：先校验游戏目录可写，失败直接提示原因，不写入设置
+  if (isAndroid) {
+    try {
+      const r = await window.electronAPI?.setMinecraftRoot?.(minecraftRoot.value || '')
+      if (r && r.success === false) {
+        status.value = r.error || t('settings.saveFailed')
+        return
+      }
+      if (r && r.path) minecraftRoot.value = r.path
+    } catch (e) {
+      status.value = String(e?.message || e)
+      return
+    }
+  }
   const ok = await persistSettings({
     language: language.value,
     minecraftRoot: minecraftRoot.value,

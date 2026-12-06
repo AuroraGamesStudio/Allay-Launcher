@@ -159,13 +159,47 @@ public class JsBridge {
             if (newSettings.has("downloadConcurrency")) {
                 downloadService.setMaxConcurrency(newSettings.get("downloadConcurrency").getAsInt());
             }
+            // 游戏目录：先校验可写，失败则不保存，让前端提示原因
+            if (newSettings.has("minecraftRoot")) {
+                String p = newSettings.get("minecraftRoot").isJsonNull()
+                        ? "" : newSettings.get("minecraftRoot").getAsString();
+                String err = Paths.setMinecraftRoot(context, p);
+                if (err != null) throw new Exception(err);
+            }
             return settingsService.save(args.get(0));
+        }
+
+        // ---- 目录选择 ----
+        if (method.equals("pickDirectory") || method.equals("app:pick-directory")) {
+            String start = args.size() > 0 && !args.get(0).isJsonNull() ? args.get(0).getAsString() : "";
+            android.app.Activity act = (context instanceof android.app.Activity)
+                    ? (android.app.Activity) context : null;
+            return DirectoryPicker.showBlocking(act, start);
+        }
+        if (method.equals("requestAllFilesAccess") || method.equals("app:request-all-files-access")) {
+            DirectoryPicker.requestAllFilesAccess(context);
+            return true;
+        }
+        if (method.equals("hasAllFilesAccess") || method.equals("app:has-all-files-access")) {
+            return DirectoryPicker.hasAllFilesAccess();
+        }
+        if (method.equals("setMinecraftRoot") || method.equals("game-paths:set-minecraft-root")) {
+            String p = args.size() > 0 && !args.get(0).isJsonNull() ? args.get(0).getAsString() : "";
+            String err = Paths.setMinecraftRoot(context, p);
+            JsonObject r = new JsonObject();
+            r.addProperty("success", err == null);
+            if (err != null) r.addProperty("error", err);
+            r.addProperty("path", Paths.getMinecraftRoot(context));
+            return r;
         }
 
         // ---- 路径 ----
         String minecraftRoot = Paths.getMinecraftRoot(context);
         if (method.equals("getMinecraftRoot") || method.equals("game-paths:get-minecraft-root")) {
             return minecraftRoot;
+        }
+        if (method.equals("getDefaultMinecraftRoot") || method.equals("game-paths:get-default-minecraft-root")) {
+            return Paths.getDefaultMinecraftRoot(context);
         }
         if (method.equals("getLauncherRoot") || method.equals("game-paths:get-launcher-root")) {
             return Paths.getLauncherRoot(context);
@@ -760,7 +794,15 @@ public class JsBridge {
 
         // ---- 对话框 ----
         if (method.equals("openDirectoryPicker") || method.equals("dialog:open-directory")) {
-            return "";
+            String start = args.size() > 0 && !args.get(0).isJsonNull()
+                    ? args.get(0).getAsString() : Paths.getMinecraftRoot(context);
+            android.app.Activity act = (context instanceof android.app.Activity)
+                    ? (android.app.Activity) context : null;
+            String picked = DirectoryPicker.showBlocking(act, start);
+            if (picked == null) return "";
+            com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+            arr.add(picked);
+            return arr;
         }
         if (method.equals("openFilePicker") || method.equals("dialog:open-files")) {
             return "[]";

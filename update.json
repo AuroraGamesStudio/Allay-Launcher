@@ -1,41 +1,49 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T13:26:36Z",
+  "updatedAt": "2026-12-06T10:45:21Z",
   "latest": {
-    "version": "1.0.1.18",
-    "versionCode": 19,
-    "date": "2026-12-05",
+    "version": "1.0.1.19",
+    "versionCode": 20,
+    "date": "2026-12-06",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.18",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.19",
     "notes": [
-      "修复电脑端微软登录停在「正在请求登录代码」：认证服务误用了实例上的静态常量（URL / scope 全是 undefined），并把已废弃的 require 调用换成 Electron shell；现在能正常取到设备码并打开浏览器授权",
-      "修复镜像源与启动器更新检查中同类静态常量问题（官方/镜像清单地址、更新源地址之前取到 undefined）",
-      "内嵌「3D 世界探索」不再直连 wkd.gg：桌面端通过 alpe://wkd/ 由主进程中转，小文件缓存在本机（默认 8MB 以下），大文件仍走网络；页面处于跨源隔离，3D 地形可用",
-      "删除启动器自研的 2D 种子地图工具，实验室只保留 3D 世界探索；three.js 与实验室资源按需加载",
-      "本次 Android 端同步出包（x86_64 / arm64-v8a）"
+      "移动端下载提速：新增多线程分片下载（4MB 以上文件自动 4 段并发），同时下载文件数 4→6，修复 piston-data 镜像域名拼写错误（此前游戏本体 jar 走的是官方源）",
+      "移动端可以自定义游戏目录了：设置 → 游戏目录 支持浏览选择 / 手动输入，可新建文件夹；写入外部目录需要「所有文件访问权限」，设置页提供一键跳转授权",
+      "电脑端同步更新：游戏目录设置文案与校验对齐（原有功能不变）"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.18/AL-PE-1.0.1.18-x86_64.apk",
-          "size": 179515722,
-          "sha1": "e9b1f74c96daef1a8b0825dfd2f97049b584a5e5"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.19/AL-PE-1.0.1.19-x86_64.apk",
+          "size": 179525294,
+          "sha1": "7d07f58106f9ac18bb458d0be4f2213c491a6a57"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.18/AL-PE-1.0.1.18-arm64-v8a.apk",
-          "size": 180406595,
-          "sha1": "3cbf2edd2102440118c97a8be3646a134c26909f"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.19/AL-PE-1.0.1.19-arm64-v8a.apk",
+          "size": 180416171,
+          "sha1": "2dc652b8b0e7ad288f53935075b2bb7e98b67233"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.18/AL-PE-1.0.1.18-win-x64.exe",
-        "size": 164664609,
-        "sha1": "150f944a38c25dac7a2929560c18c8c1a40e743c"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.19/AL-PE-1.0.1.19-win-x64.exe",
+        "size": 164665061,
+        "sha1": "66d95c380a09502e53fb7b97683ac1ec27b29b0b"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.19",
+      "versionCode": 20,
+      "date": "2026-12-06",
+      "notes": [
+        "移动端下载提速：新增多线程分片下载（4MB 以上文件自动 4 段并发），同时下载文件数 4→6，修复 piston-data 镜像域名拼写错误（此前游戏本体 jar 走的是官方源）",
+        "移动端可以自定义游戏目录了：设置 → 游戏目录 支持浏览选择 / 手动输入，可新建文件夹；写入外部目录需要「所有文件访问权限」，设置页提供一键跳转授权",
+        "电脑端同步更新：游戏目录设置文案与校验对齐（原有功能不变）"
+      ]
+    },
     {
       "version": "1.0.1.18",
       "versionCode": 19,

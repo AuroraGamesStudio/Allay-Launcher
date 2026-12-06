@@ -31,7 +31,7 @@ import java.util.zip.ZipInputStream;
 public class VersionInstaller {
 
     private static final String TAG = "VersionInstaller";
-    private static final int MAX_CONCURRENCY = 4; // Android 内存限制，降低并发
+    private static final int MAX_CONCURRENCY = 6; // 同时下载的文件数（大文件另有分片并发）
 
     public interface InstallProgress {
         void onProgress(int stage, int stageIndex, int percent, String message);
@@ -484,6 +484,25 @@ public class VersionInstaller {
 
         Exception last = null;
         for (String candidate : candidates) {
+            // 大文件优先走多线程分片（客户端 jar / 资源索引），失败再回退单连接
+            if (destFile.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                destFile.delete();
+            }
+            try {
+                MultipartDownloader.download(candidate, destFile, size, 4, (done, totalBytes) -> {
+                    if (totalBytes > 0) {
+                        int pct = startPct + (int) ((endPct - startPct) * done / totalBytes);
+                        report.onProgress(0, 0, Math.min(pct, endPct), label);
+                    }
+                });
+                Log.d(TAG, "分片下载完成: " + dest);
+                return;
+            } catch (UnsupportedOperationException ignored) {
+                /* 服务器不支持 Range，走下面的单连接 */
+            } catch (Exception e) {
+                Log.w(TAG, "分片下载失败，回退单连接: " + e.getMessage());
+            }
             for (int attempt = 1; attempt <= 3; attempt++) {
                 try {
                     Log.d(TAG, "下载文件: " + candidate + (attempt > 1 ? " 重试" + attempt : ""));
@@ -611,6 +630,17 @@ public class VersionInstaller {
 
         Exception last = null;
         for (String urlStr : urls) {
+            // 大文件（jar / 大资源）优先分片并发，提速明显
+            if (item.size >= 4 * 1024 * 1024) {
+                try {
+                    MultipartDownloader.download(urlStr, dest, item.size, 4, null);
+                    return;
+                } catch (UnsupportedOperationException ignored) {
+                    /* 不支持 Range，走单连接 */
+                } catch (Exception e) {
+                    Log.w(TAG, "分片下载失败，回退单连接: " + e.getMessage());
+                }
+            }
             for (int attempt = 1; attempt <= 3; attempt++) {
                 try {
                     URL u = new URL(urlStr);

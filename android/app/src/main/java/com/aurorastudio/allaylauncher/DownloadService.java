@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class DownloadService {
 
-    private static final int DEFAULT_CONCURRENCY = 3;   // Android 内存有限，默认 3 路并发
+    private static final int DEFAULT_CONCURRENCY = 4;   // 同时下载的文件数
     private static final int CONNECT_TIMEOUT = 30_000;
     private static final int READ_TIMEOUT = 60_000;
     private static final String USER_AGENT = "AllayLauncher/1.0";
@@ -37,6 +37,8 @@ public class DownloadService {
         MIRROR_MAP.put("https://piston-meta.mojang.com/", "https://bmclapi2.bangbang93.com/");
         MIRROR_MAP.put("https://launchermeta.mojang.com/", "https://bmclapi2.bangbang93.com/");
         MIRROR_MAP.put("https://piston.data.mojang.com/",  "https://bmclapi2.bangbang93.com/");
+        // 游戏本体 jar / 资源索引等实际下发地址（官方清单里写的是 piston-data）
+        MIRROR_MAP.put("https://piston-data.mojang.com/",  "https://bmclapi2.bangbang93.com/");
         // Minecraft 依赖库（BMCLAPI2 Maven，路径 /maven/）
         MIRROR_MAP.put("https://libraries.minecraft.net/", "https://bmclapi2.bangbang93.com/maven/");
         // Maven 仓库（Fabric / Quilt / Forge / NeoForge → BMCLAPI2 Maven）

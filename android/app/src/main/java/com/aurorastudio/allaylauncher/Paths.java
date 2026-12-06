@@ -3,14 +3,20 @@ package com.aurorastudio.allaylauncher;
 import android.content.Context;
 import android.os.Environment;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import java.io.File;
+import java.io.FileReader;
 
 /**
- * 统一的路径管理。Android 上游戏数据存放在外部存储的 Allay-Launcher 目录。
+ * 统一的路径管理。Android 上游戏数据存放在外部存储的 Allay-Launcher 目录，
+ * 用户可以在设置里改成别的目录（settings.json 的 minecraftRoot 字段）。
  */
 public class Paths {
 
     private static File launcherRoot;
+    private static volatile String customMinecraftRoot = null;
 
     public static String getLauncherRoot(Context context) {
         if (launcherRoot == null) {
@@ -26,9 +32,55 @@ public class Paths {
     }
 
     public static String getMinecraftRoot(Context context) {
+        String custom = customMinecraftRoot;
+        File f = (custom != null && !custom.isEmpty()) ? new File(custom) : new File(getLauncherRoot(context), ".minecraft");
+        ensureDir(f);
+        return f.getAbsolutePath();
+    }
+
+    /** 默认游戏目录（用户没自定义时用的那个） */
+    public static String getDefaultMinecraftRoot(Context context) {
         File f = new File(getLauncherRoot(context), ".minecraft");
         ensureDir(f);
         return f.getAbsolutePath();
+    }
+
+    public static String getCustomMinecraftRoot() {
+        return customMinecraftRoot;
+    }
+
+    /**
+     * 设置游戏目录。传空字符串表示恢复默认。
+     * @return 失败原因，null 表示成功
+     */
+    public static String setMinecraftRoot(Context context, String path) {
+        String p = path == null ? "" : path.trim();
+        if (p.isEmpty()) {
+            customMinecraftRoot = null;
+            return null;
+        }
+        File dir = new File(p);
+        if (!dir.exists() && !dir.mkdirs()) return "目录不存在且无法创建：" + p;
+        if (!dir.isDirectory()) return "不是文件夹：" + p;
+        if (!dir.canWrite()) return "没有写入权限：" + p;
+        customMinecraftRoot = dir.getAbsolutePath();
+        return null;
+    }
+
+    /** 启动时从 settings.json 读取用户自定义的游戏目录 */
+    public static void loadCustomRoot(Context context) {
+        try (FileReader reader = new FileReader(getSettingsFile(context))) {
+            JsonObject obj = JsonParser.parseReader(reader).getAsJsonObject();
+            if (obj.has("minecraftRoot")) {
+                String p = obj.get("minecraftRoot").getAsString();
+                if (p != null && !p.trim().isEmpty()) {
+                    File dir = new File(p.trim());
+                    if (dir.exists() || dir.mkdirs()) customMinecraftRoot = dir.getAbsolutePath();
+                }
+            }
+        } catch (Exception ignored) {
+            /* 没有设置文件或格式不对时用默认目录 */
+        }
     }
 
     public static String getVersionsDir(Context context) {

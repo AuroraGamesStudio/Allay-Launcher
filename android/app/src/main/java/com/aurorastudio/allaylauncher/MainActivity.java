@@ -52,6 +52,9 @@ public class MainActivity extends AppCompatActivity {
         GLOBAL_CLIPBOARD = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         sAppContext = getApplicationContext();
 
+        // 读取用户自定义的游戏目录（settings.json 的 minecraftRoot）
+        Paths.loadCustomRoot(this);
+
         // 请求存储权限
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
