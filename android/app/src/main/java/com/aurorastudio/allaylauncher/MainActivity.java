@@ -158,6 +158,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        FilePicker.onActivityResult(this, requestCode, resultCode, data);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         emitOpenPanel();

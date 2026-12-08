@@ -805,7 +805,31 @@ public class JsBridge {
             return arr;
         }
         if (method.equals("openFilePicker") || method.equals("dialog:open-files")) {
-            return "[]";
+            // 支持按扩展名过滤（来自前端的 filters: [{name, extensions:[...]}]）
+            String[] exts = null;
+            try {
+                if (args.size() > 0 && args.get(0).isJsonArray() && args.get(0).getAsJsonArray().size() > 0) {
+                    JsonObject filter = args.get(0).getAsJsonArray().get(0).getAsJsonObject();
+                    if (filter.has("extensions")) {
+                        JsonArray arr = filter.getAsJsonArray("extensions");
+                        exts = new String[arr.size()];
+                        for (int i = 0; i < arr.size(); i++) exts[i] = arr.get(i).getAsString();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            android.app.Activity act = (context instanceof android.app.Activity)
+                    ? (android.app.Activity) context : null;
+            String picked = FilePicker.pickBlocking(act, exts);
+            JsonArray out = new JsonArray();
+            if (picked != null) out.add(picked);
+            return out;
+        }
+        if (method.equals("readFileBase64")) {
+            String path = args.get(0).getAsString();
+            long max = args.size() > 1 && !args.get(1).isJsonNull()
+                    ? args.get(1).getAsLong() : 200L * 1024 * 1024;
+            return FilePicker.readBase64(path, max);
         }
         if (method.equals("openImagePicker") || method.equals("dialog:open-image")) {
             return "[]";

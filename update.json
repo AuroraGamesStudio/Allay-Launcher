@@ -1,40 +1,51 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-08T10:27:23Z",
+  "updatedAt": "2026-12-08T11:43:20Z",
   "latest": {
-    "version": "1.0.1.21",
-    "versionCode": 22,
+    "version": "1.0.1.22",
+    "versionCode": 23,
     "date": "2026-12-08",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.21",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.22",
     "notes": [
-      "「3D 投影工坊」整套渲染换成开源库 Lodestone（MIT）：方块模型、纹理图集、分块网格、遮挡剔除、透明与自发光都由它负责，默认资源包（约 2.9MB）已内置进安装包，不联网、不嵌网页",
-      "投影工坊界面重做：去掉等距/透视切换与分层切片，保留拖拽旋转、滚轮缩放、右键平移、网格开关、重置视角；深色背景与启动器一致",
-      "投影文件解析（.litematic / .schematic / .schem / .nbt）仍由主进程完成，解析后转成 Lodestone Structure；README 增加开源组件清单",
-      "本次 Android 包同步构建（APK 内的实验室仍是占位实现，投影工坊暂无手机端文件选择入口）"
+      "安卓端「3D 投影工坊」可用了：点「打开投影文件」走系统文件选择器（SAF），选中后复制到缓存并直接在 WebView 里解析、渲染",
+      "解析逻辑抽成浏览器/Node 共用的一份核心（electron/services/SchematicReaderCore.js），解压改用 pako，两端结果完全一致（已对比验证）",
+      "安卓端读文件走 Base64 桥接（上限 96MB），.litematic / .schematic / .schem / .nbt 都支持",
+      "相机默认距离调远（半径 ×2.6），小结构不会顶满屏幕；电脑端同步生效"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.21/AL-PE-1.0.1.21-x86_64.apk",
-          "size": 181175131,
-          "sha1": "f78258fbf1e921f5226538d59082b68bfb1584c2"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.22/AL-PE-1.0.1.22-x86_64.apk",
+          "size": 181207263,
+          "sha1": "c4db31427bb45d4abb1dcca46e934e95cea21e37"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.21/AL-PE-1.0.1.21-arm64-v8a.apk",
-          "size": 182066008,
-          "sha1": "60a42d0fcea28b1604e2e7892f8df6dbf828a382"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.22/AL-PE-1.0.1.22-arm64-v8a.apk",
+          "size": 182098136,
+          "sha1": "18fd515fd64f00edaf75d83ede92fdb8336dc768"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.21/AL-PE-1.0.1.21-win-x64.exe",
-        "size": 170745925,
-        "sha1": "dc1b7bfa8ceb062cb198ed6c17d0d81f56a0d7e3"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.22/AL-PE-1.0.1.22-win-x64.exe",
+        "size": 171395212,
+        "sha1": "dc20fb56f387e77cd0afc07edc6720d72bec322d"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.22",
+      "versionCode": 23,
+      "date": "2026-12-08",
+      "notes": [
+        "安卓端「3D 投影工坊」可用了：点「打开投影文件」走系统文件选择器（SAF），选中后复制到缓存并直接在 WebView 里解析、渲染",
+        "解析逻辑抽成浏览器/Node 共用的一份核心（electron/services/SchematicReaderCore.js），解压改用 pako，两端结果完全一致（已对比验证）",
+        "安卓端读文件走 Base64 桥接（上限 96MB），.litematic / .schematic / .schem / .nbt 都支持",
+        "相机默认距离调远（半径 ×2.6），小结构不会顶满屏幕；电脑端同步生效"
+      ]
+    },
     {
       "version": "1.0.1.21",
       "versionCode": 22,

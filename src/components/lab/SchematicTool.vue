@@ -119,6 +119,9 @@ import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { t, locale } from '../../i18n.js'
 import { zh as labZh, en as labEn } from '../../locales/lab-world.js'
 import { loadLodestoneResources, getDefaultBlockProps } from '../../services/lodestonePack.js'
+import { readProjectionBuffer } from '../../../electron/services/SchematicReaderCore.js'
+
+const isAndroid = typeof window !== 'undefined' && window.__PLATFORM === 'android'
 
 /* ---------- 本地文案（lab-world.js 优先，其次回退 i18n.js） ---------- */
 function tt(key, params) {
@@ -177,7 +180,7 @@ function applyCamera() {
   const cy = sy / 2
   const cz = sz / 2
   const radius = Math.max(sx, sy, sz, 1)
-  const dist = (radius * 1.75) / Math.max(0.25, view.zoom)
+  const dist = (radius * 2.6) / Math.max(0.25, view.zoom)
   lastDistance = dist
   const p = Math.max(-1.35, Math.min(1.35, view.pitch))
   const cp = Math.cos(p)
@@ -377,15 +380,33 @@ async function openFile() {
   }
 }
 
+/* ---------- 安卓端：读字节 → 复用同一份解析核心 ---------- */
+const ANDROID_MAX_BYTES = 96 * 1024 * 1024
+
+async function readSchematicOnAndroid(filePath) {
+  const api = window.electronAPI
+  const b64 = await api.readFileBase64(filePath, ANDROID_MAX_BYTES)
+  if (!b64 || typeof b64 !== 'string') return { success: false, message: '读取文件失败' }
+  const bin = atob(b64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  const name = String(filePath).split('/').pop() || 'schematic'
+  const dot = name.lastIndexOf('.')
+  const ext = dot >= 0 ? name.slice(dot).toLowerCase() : ''
+  return readProjectionBuffer(bytes, ext, name)
+}
+
 async function loadFile(filePath) {
   const api = window.electronAPI
   loadingModel.value = true
   try {
-    const res = await api.schematicOpen(filePath)
+    const res = isAndroid
+      ? await readSchematicOnAndroid(filePath)
+      : await api.schematicOpen(filePath)
     if (!res || res.success === false || res.error) {
       info.value = null
       disposeRenderer()
-      flash(res && res.message ? res.message : tt('lab.schem.failed'))
+      flash(res && (res.message || res.error) ? res.message || res.error : tt('lab.schem.failed'))
       return
     }
     await ensureLodestone()
