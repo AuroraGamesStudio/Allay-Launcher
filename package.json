@@ -1,7 +1,7 @@
 {
   "name": "allay-launcher",
-  "version": "1.0.1-20",
-  "description": "Allay Launcher（愉悦启动器）— 一个我的世界启动器",
+  "version": "1.0.1-21",
+  "description": "Allay Launcher（悦灵启动器）— 一个我的世界启动器",
   "main": "electron/main.js",
   "author": "AuroraStudio",
   "license": "GPL-3.0-only",
@@ -14,8 +14,9 @@
     "electron:build:win": "vite build && electron-builder --win --publish never"
   },
   "dependencies": {
+    "@mattzh72/lodestone": "^0.6.0",
     "skin3d": "^0.2.0",
-    "three": "^0.180.0",
+    "three": "^0.164.1",
     "vue": "^3.5.43",
     "winuionweb": "^0.1.0"
   },

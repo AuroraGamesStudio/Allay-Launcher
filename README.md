@@ -104,3 +104,11 @@ npm run electron:build:win
 本项目以 GNU General Public License v3.0-only（GPL-3.0-only）发布，完整条款见 [LICENSE](LICENSE)。
 
 界面所用组件库 [WinUIonWeb](https://github.com/Furry-Xiyi/WinUIonWeb) 同样为 GPL-3.0-only，因此本项目整体按相同许可证发布。
+
+### 用到的开源组件
+
+- [Lodestone](https://github.com/mattzh72/lodestone)（MIT）——「3D 投影工坊」的整套渲染：解析后的方块交给它做方块模型 / 纹理图集 / 分块网格 / 遮挡剔除 / 透明与自发光，默认资源包（约 2.9MB）已内置在 `src/assets/lodestone-pack`，不联网。
+- [three.js](https://github.com/mrdoob/three.js)（MIT）—— Lodestone 的渲染后端（peer dependency）。
+- [cubiomes](https://github.com/Cubitect/cubiomes)（MIT）——「3D 世界探索」中群系 / 结构的生成算法（由内嵌页面调用）。
+- WinUIonWeb（GPL-3.0-only）—— 界面组件库。
+- 投影文件（.litematic / .schematic / .schem / .nbt）的 NBT 与格式解析为项目内自研实现（`electron/services/SchematicReader.js`），解析结果再转成 Lodestone 的 `Structure`。

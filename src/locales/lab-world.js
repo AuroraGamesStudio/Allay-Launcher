@@ -34,7 +34,10 @@ export const zh = {
   'lab.schem.hint': '拖拽旋转视角，滚轮缩放，右键拖拽平移。',
   'lab.schem.empty': '尚未打开投影文件，请点击上方按钮选择文件。',
   'lab.schem.failed': '操作失败',
-  'lab.schem.renderCap': '方块数量过多，已自动降低绘制细节以保障流畅度。'
+  'lab.schem.renderCap': '方块数量过多，已自动降低绘制细节以保障流畅度。',
+  'lab.schem.loading': '正在构建模型…',
+  'lab.schem.engine': '渲染引擎',
+  'lab.schem.engineHint': '由开源库 Lodestone（MIT）负责方块模型、纹理与分块渲染，资源包已内置，不联网。'
 }
 
 export const en = {
@@ -64,5 +67,8 @@ export const en = {
   'lab.schem.hint': 'Drag to rotate, wheel to zoom, right-drag to pan.',
   'lab.schem.empty': 'No projection file opened yet. Click the button above to choose a file.',
   'lab.schem.failed': 'Operation failed',
-  'lab.schem.renderCap': 'Too many blocks; rendering detail was reduced to keep it smooth.'
+  'lab.schem.renderCap': 'Too many blocks; rendering detail was reduced to keep it smooth.',
+  'lab.schem.loading': 'Building the model…',
+  'lab.schem.engine': 'Renderer',
+  'lab.schem.engineHint': 'Rendering (block models, textures, chunked meshing) is provided by the open-source Lodestone library (MIT). The resource pack is bundled — no network needed.'
 }

@@ -29,9 +29,9 @@
           @contextmenu.prevent
         ></canvas>
 
-        <div v-if="!model" class="st-empty">{{ tt('lab.schem.empty') }}</div>
+        <div v-if="!info" class="st-empty">{{ tt('lab.schem.empty') }}</div>
+        <div v-else-if="busy || loadingModel" class="st-empty">{{ tt('lab.schem.loading') }}</div>
 
-        <div v-if="capFlag" class="st-cap">{{ tt('lab.schem.renderCap') }}</div>
         <div v-if="info && info.truncated" class="st-trunc">{{ tt('lab.schem.truncated') }}</div>
         <div v-if="notice" class="st-notice">{{ notice }}</div>
 
@@ -82,20 +82,6 @@
         <!-- 视角 -->
         <div class="st-group">
           <div class="st-group-title">{{ tt('lab.schem.view') }}</div>
-          <div class="st-seg st-seg-full">
-            <Button
-              class="st-seg-btn"
-              :Style="projection === 'iso' ? 'AccentButtonStyle' : 'SubtleButtonStyle'"
-              :Content="tt('lab.schem.proj.iso')"
-              @Click="projection = 'iso'"
-            />
-            <Button
-              class="st-seg-btn"
-              :Style="projection === 'perspective' ? 'AccentButtonStyle' : 'SubtleButtonStyle'"
-              :Content="tt('lab.schem.proj.perspective')"
-              @Click="projection = 'perspective'"
-            />
-          </div>
           <CheckBox
             :IsChecked="gridLines"
             :Content="tt('lab.schem.gridLines')"
@@ -104,24 +90,14 @@
           <Button :Content="tt('lab.schem.resetView')" @Click="resetView" />
         </div>
 
-        <!-- 分层浏览 -->
-        <div v-if="info" class="st-group">
-          <div class="st-group-title">{{ tt('lab.schem.layers') }}</div>
-          <CheckBox
-            :IsChecked="sliceMode"
-            :Content="tt('lab.schem.layer.slice')"
-            @update:IsChecked="sliceMode = $event === true"
-          />
-          <label v-if="sliceMode" class="st-field st-field-slider">
-            <span class="st-label">{{ tt('lab.schem.sliceY') }} {{ sliceY }}</span>
-            <Slider
-              :Value="sliceY"
-              Minimum="0"
-              :Maximum="maxSlice"
-              StepFrequency="1"
-              @update:Value="sliceY = Number($event)"
-            />
-          </label>
+        <!-- 渲染引擎 -->
+        <div class="st-group">
+          <div class="st-group-title">{{ tt('lab.schem.engine') }}</div>
+          <div class="st-engine">
+            <span class="st-engine-name">Lodestone</span>
+            <span class="st-engine-tag">MIT</span>
+          </div>
+          <div class="muted st-engine-hint">{{ tt('lab.schem.engineHint') }}</div>
         </div>
       </aside>
     </div>
@@ -132,17 +108,17 @@
 /**
  * SchematicTool —— 3D 投影工坊（投影文件预览器）
  *
- * 功能对标 Axolotl Launcher 的 schematic-preview：
- *  - 打开 .litematic / .schematic / .schem / .nbt 投影文件并三维预览
- *  - 主进程 SchematicReader 负责解压 / 解析 NBT / 归一化体素（零依赖）
- *  - 渲染层使用开源 three.js（MIT）：InstancedMesh 体素 + 实时光照 + 抗锯齿
- *  - 鼠标拖拽旋转（yaw/pitch）、滚轮缩放、右键拖拽平移
- *  - 分层浏览（按 Y 层切片 + 层高滑块）
- *  - 侧栏展示文件信息与方块组成统计
+ * 渲染完全交给开源库 Lodestone（MIT，https://github.com/mattzh72/lodestone）：
+ * 它负责方块模型、纹理图集、透明/自发光、分块网格与遮挡剔除，项目内置它的
+ * 默认资源包（src/assets/lodestone-pack），不联网、不嵌入网页。
+ *
+ * 本组件只负责：调用主进程解析投影文件 → 组装 Lodestone Structure →
+ * 相机控制（拖拽旋转 / 滚轮缩放 / 右键平移）与界面。
  */
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { t, locale } from '../../i18n.js'
 import { zh as labZh, en as labEn } from '../../locales/lab-world.js'
+import { loadLodestoneResources, getDefaultBlockProps } from '../../services/lodestonePack.js'
 
 /* ---------- 本地文案（lab-world.js 优先，其次回退 i18n.js） ---------- */
 function tt(key, params) {
@@ -156,358 +132,181 @@ function tt(key, params) {
   return text
 }
 
-/* ---------- 文件信息与模型 ---------- */
+/* ---------- 文件信息 ---------- */
 const info = ref(null)
-const model = ref(null)
 const busy = ref(false)
+const loadingModel = ref(false)
 const notice = ref('')
-const capFlag = ref(false)
 
-/* ---------- 视图状态 ---------- */
-const projection = ref('iso')
-const yaw = ref(0.5)
-const pitch = ref(0.35)
-const zoom = ref(1)
-const pan = reactive({ x: 0, y: 0 })
-const gridLines = ref(true)
-const sliceMode = ref(false)
-const sliceY = ref(0)
-
-const paletteColors = computed(() =>
-  (info.value?.palette || []).map((p) => p.color || '#8a8f98')
-)
 const blockList = computed(() => info.value?.blocks || [])
-const maxSlice = computed(() => Math.max(0, (model.value?.height || 1) - 1))
 
 function shortName(block) {
   return String(block || '').replace(/^minecraft:/, '')
 }
 
-/* ---------- 3D 渲染基础设施（three.js） ---------- */
+/* ---------- 画布与渲染器 ---------- */
 const wrapEl = ref(null)
 const canvasEl = ref(null)
+const gridLines = ref(false)
+
+let StructureCtor = null
+let RendererCtor = null
+let resources = null
 let renderer = null
-let scene = null
-let camera = null
-let cameraPersp = null
-let cameraOrtho = null
-let voxelMesh = null
-let gridHelper = null
+let structure = null
 let ro = null
-let viewW = 1
-let viewH = 1
-let sceneReady = false
-let glFailed = false
-
-const theme = reactive({
-  surface: '18, 20, 26',
-  surfaceAlt: '26, 29, 37',
-  border: '58, 63, 74'
-})
-
-function readTheme() {
-  if (!wrapEl.value || typeof getComputedStyle !== 'function') return
-  const cs = getComputedStyle(wrapEl.value)
-  const pick = (name, fallback) => (cs.getPropertyValue(name) || '').trim() || fallback
-  theme.surface = pick('--surface-rgb', theme.surface)
-  theme.surfaceAlt = pick('--surface-alt-rgb', theme.surfaceAlt)
-  theme.border = pick('--border-rgb', theme.border)
-}
-
-function rgba(rgb, alpha) {
-  return `rgba(${rgb}, ${alpha})`
-}
-
-/* ---------- 渲染调度（requestAnimationFrame 节流） ---------- */
 let rafId = 0
 let renderScheduled = false
+
+/* ---------- 相机 ---------- */
+const FOV = 45
+const view = reactive({ yaw: 0.72, pitch: 0.5, zoom: 1 })
+const pan = reactive({ x: 0, y: 0 })
+let lastDistance = 10
+
+function modelSize() {
+  if (!structure) return [1, 1, 1]
+  const s = structure.getSize()
+  return [s[0] || 1, s[1] || 1, s[2] || 1]
+}
+
+function applyCamera() {
+  if (!renderer || !structure) return
+  const [sx, sy, sz] = modelSize()
+  const cx = sx / 2
+  const cy = sy / 2
+  const cz = sz / 2
+  const radius = Math.max(sx, sy, sz, 1)
+  const dist = (radius * 1.75) / Math.max(0.25, view.zoom)
+  lastDistance = dist
+  const p = Math.max(-1.35, Math.min(1.35, view.pitch))
+  const cp = Math.cos(p)
+  const pos = [
+    cx + Math.sin(view.yaw) * cp * dist,
+    cy + Math.sin(p) * dist,
+    cz + Math.cos(view.yaw) * cp * dist
+  ]
+  renderer.lookAt(pos, [cx + pan.x, cy + pan.y, cz])
+}
+
+function draw() {
+  if (!renderer) return
+  renderer.drawStructure()
+  if (gridLines.value) renderer.drawGrid()
+}
+
 function scheduleRender() {
   if (renderScheduled) return
   renderScheduled = true
   rafId = requestAnimationFrame(() => {
     renderScheduled = false
-    render()
+    applyCamera()
+    draw()
   })
 }
 
-/* ---------- 渲染上限 ---------- */
-const MAX_INSTANCES = 400000 // 单次实例化绘制的体素上限
-
-/* ---------- 由读取结果构建体素模型 ---------- */
-function buildModel() {
-  const res = info.value
-  if (!res || !res.success || !Array.isArray(res.voxels) || !res.voxels.length) {
-    model.value = null
-    return
-  }
-  const W = Math.max(1, res.sizeX | 0)
-  const H = Math.max(1, res.sizeY | 0)
-  const D = Math.max(1, res.sizeZ | 0)
-  const flat = res.voxels
-  const n = flat.length >> 2
-
-  // 带填充的整数键：避免相邻查询越界与键冲突
-  const Wp = W + 2
-  const Hp = H + 2
-  const keyOf = (x, y, z) => x + 1 + (y + 1) * Wp + (z + 1) * Wp * Hp
-
-  const voxels = new Array(n)
-  const occ = new Set()
-  for (let i = 0, j = 0; i < n; i++, j += 4) {
-    const x = flat[j]
-    const y = flat[j + 1]
-    const z = flat[j + 2]
-    voxels[i] = { x, y, z, idx: flat[j + 3], surface: false }
-    occ.add(keyOf(x, y, z))
-  }
-
-  // 表面标记：至少有一个方向为空则位于表面（内部体素无需绘制）
-  const stepX = 1
-  const stepY = Wp
-  const stepZ = Wp * Hp
-  for (let i = 0; i < n; i++) {
-    const v = voxels[i]
-    const k = keyOf(v.x, v.y, v.z)
-    if (
-      !occ.has(k + stepX) ||
-      !occ.has(k - stepX) ||
-      !occ.has(k + stepY) ||
-      !occ.has(k - stepY) ||
-      !occ.has(k + stepZ) ||
-      !occ.has(k - stepZ)
-    ) {
-      v.surface = true
-    }
-  }
-
-  model.value = {
-    width: W,
-    height: H,
-    depth: D,
-    voxels,
-    occ,
-    keyOf,
-    total: W * H * D,
-    nonAir: n,
-    palette: res.palette || []
-  }
-
-  // 层高滑块校正
-  if (sliceY.value > H - 1) sliceY.value = H - 1
-  if (sliceY.value < 0) sliceY.value = 0
-  capFlag.value = false
-}
-
-/* ---------- three.js 场景 ----------
- * three.js 只在打开投影工坊时按需加载，避免拖慢启动器冷启动。
- */
-let THREE = null
-let boxGeometry = null
-
-async function initThree() {
-  const canvas = canvasEl.value
-  if (!canvas || renderer) return
-  try {
-    THREE = await import('three')
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  } catch (e) {
-    glFailed = true
-    flash(tt('lab.schem.failed'))
-    return
-  }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1))
-  renderer.outputColorSpace = THREE.SRGBColorSpace
-
-  boxGeometry = new THREE.BoxGeometry(1, 1, 1)
-  viewDir = new THREE.Vector3()
-  viewRight = new THREE.Vector3()
-  viewUp = new THREE.Vector3()
-  camTarget = new THREE.Vector3()
-  WORLD_UP = new THREE.Vector3(0, 1, 0)
-
-  scene = new THREE.Scene()
-  scene.background = new THREE.Color(`rgb(${theme.surface})`)
-
-  cameraPersp = new THREE.PerspectiveCamera(45, 1, 0.1, 6000)
-  cameraOrtho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 6000)
-  camera = cameraOrtho
-
-  // 环境光 + 半球光保证暗面不死黑，两盏平行光塑造方块明暗
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6))
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2f3a, 0.45))
-
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.25)
-  keyLight.position.set(0.55, 1, 0.4)
-  scene.add(keyLight)
-
-  const fillLight = new THREE.DirectionalLight(0xffffff, 0.4)
-  fillLight.position.set(-0.7, 0.35, -0.6)
-  scene.add(fillLight)
-
-  sceneReady = true
-
-  // three.js 加载完成前若已打开文件，这里补建网格
-  rebuildVoxelMesh()
-  scheduleRender()
-}
-
-function disposeVoxelMesh() {
-  if (!voxelMesh) return
-  scene.remove(voxelMesh)
-  voxelMesh.material.dispose()
-  voxelMesh = null
-}
-
-function disposeGrid() {
-  if (!gridHelper) return
-  scene.remove(gridHelper)
-  gridHelper.geometry.dispose()
-  gridHelper.material.dispose()
-  gridHelper = null
-}
-
-// 按当前模型 / 切片重建实例化体素
-function rebuildVoxelMesh() {
-  if (!sceneReady) return
-  disposeVoxelMesh()
-  disposeGrid()
-  const m = model.value
-  if (!m || !m.voxels.length) {
-    capFlag.value = false
-    return
-  }
-
-  // 切片模式只看单层（按 Y），否则只画表面方块
-  let list = sliceMode.value
-    ? m.voxels.filter((v) => v.y === sliceY.value)
-    : m.voxels.filter((v) => v.surface)
-  if (list.length > MAX_INSTANCES) {
-    list = list.slice(0, MAX_INSTANCES)
-    capFlag.value = true
-  } else {
-    capFlag.value = false
-  }
-  if (!list.length) return
-
-  const material = new THREE.MeshLambertMaterial({ color: 0xffffff })
-  const mesh = new THREE.InstancedMesh(boxGeometry, material, list.length)
-  mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage)
-
-  const cx = (m.width - 1) / 2
-  const cy = (m.height - 1) / 2
-  const cz = (m.depth - 1) / 2
-  const matrix = new THREE.Matrix4()
-  const color = new THREE.Color()
-  const colors = paletteColors.value
-
-  for (let i = 0; i < list.length; i++) {
-    const v = list[i]
-    matrix.makeTranslation(v.x - cx, v.y - cy, v.z - cz)
-    mesh.setMatrixAt(i, matrix)
-    color.set(colors[v.idx] || '#8a8f98')
-    mesh.setColorAt(i, color)
-  }
-  mesh.instanceMatrix.needsUpdate = true
-  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
-  scene.add(mesh)
-  voxelMesh = mesh
-
-  // 地面网格：一格对应一个方块
-  const span = Math.max(m.width, m.depth, 1)
-  const divisions = Math.max(1, Math.min(128, Math.round(span)))
-  const grid = new THREE.GridHelper(span, divisions, 0x66718a, 0x3a4150)
-  grid.position.set(0, -(m.height - 1) / 2 - 0.75, 0)
-  grid.material.opacity = 0.45
-  grid.material.transparent = true
-  grid.visible = gridLines.value
-  scene.add(grid)
-  gridHelper = grid
-}
-
-/* ---------- 相机 ---------- */
-let viewDir = null
-let viewRight = null
-let viewUp = null
-let camTarget = null
-let WORLD_UP = null
-
-function updateCamera() {
-  const m = model.value
-  const size = m ? Math.max(m.width, m.height, m.depth, 1) : 8
-  const aspect = viewW / Math.max(1, viewH)
-
-  viewDir.set(
-    Math.sin(yaw.value) * Math.cos(pitch.value),
-    Math.sin(pitch.value),
-    Math.cos(yaw.value) * Math.cos(pitch.value)
-  )
-  if (viewDir.lengthSq() < 1e-6) viewDir.set(0, 0, 1)
-  viewDir.normalize()
-
-  viewRight.crossVectors(WORLD_UP, viewDir)
-  if (viewRight.lengthSq() < 1e-6) viewRight.set(1, 0, 0)
-  viewRight.normalize()
-  viewUp.crossVectors(viewDir, viewRight).normalize()
-
-  camTarget.set(0, 0, 0)
-  let worldPerPixel
-
-  if (projection.value === 'perspective') {
-    const dist = (size * 1.9 + 8) / Math.max(0.2, zoom.value)
-    camera = cameraPersp
-    camera.fov = 45
-    camera.aspect = aspect
-    camera.near = Math.max(0.05, dist * 0.01)
-    camera.far = dist * 6 + size * 4
-    worldPerPixel = (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, viewH)
-    camera.updateProjectionMatrix()
-    camTarget.addScaledVector(viewRight, -pan.x * worldPerPixel)
-    camTarget.addScaledVector(viewUp, pan.y * worldPerPixel)
-    camera.position.copy(camTarget).addScaledVector(viewDir, dist)
-    camera.lookAt(camTarget)
-  } else {
-    const dist = size * 2.6 + 12
-    camera = cameraOrtho
-    const frustumH = (size * 1.25 + 3) / Math.max(0.2, zoom.value)
-    const frustumW = frustumH * aspect
-    camera.left = -frustumW / 2
-    camera.right = frustumW / 2
-    camera.top = frustumH / 2
-    camera.bottom = -frustumH / 2
-    camera.near = 0.1
-    camera.far = dist * 4 + size * 4
-    worldPerPixel = frustumH / Math.max(1, viewH)
-    camera.updateProjectionMatrix()
-    camTarget.addScaledVector(viewRight, -pan.x * worldPerPixel)
-    camTarget.addScaledVector(viewUp, pan.y * worldPerPixel)
-    camera.position.copy(camTarget).addScaledVector(viewDir, dist)
-    camera.lookAt(camTarget)
-  }
-}
-
-/* ---------- 主绘制 ---------- */
-function render() {
-  if (!sceneReady || glFailed) return
+/* ---------- 视口 ---------- */
+function syncViewport() {
   const el = canvasEl.value
-  if (!el) return
-  const cssW = el.clientWidth || 1
-  const cssH = el.clientHeight || 1
-  if (cssW !== viewW || cssH !== viewH) {
-    viewW = cssW
-    viewH = cssH
-    renderer.setSize(cssW, cssH, false)
+  if (!el || !renderer) return
+  const w = el.clientWidth || 1
+  const h = el.clientHeight || 1
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  renderer.setViewport(0, 0, w, h, dpr)
+}
+
+/* ---------- 初始化 Lodestone ---------- */
+async function ensureLodestone() {
+  if (RendererCtor && resources) return
+  const mod = await import('@mattzh72/lodestone')
+  StructureCtor = mod.Structure
+  RendererCtor = mod.ThreeStructureRenderer
+  resources = await loadLodestoneResources()
+}
+
+function buildStructure(res) {
+  const s = new StructureCtor([res.sizeX || 1, res.sizeY || 1, res.sizeZ || 1])
+  const palette = res.palette || []
+  const flat = res.voxels || []
+  for (let i = 0; i + 3 < flat.length; i += 4) {
+    const entry = palette[flat[i + 3]]
+    const name = entry && entry.block
+    if (!name || name === 'minecraft:air') continue
+    s.addBlock([flat[i], flat[i + 1], flat[i + 2]], name, getDefaultBlockProps(name))
   }
-  readTheme()
-  scene.background = new THREE.Color(`rgb(${theme.surface})`)
-  if (gridHelper) gridHelper.visible = gridLines.value
-  updateCamera()
-  renderer.render(scene, camera)
+  return s
+}
+
+function kickSettle(ms = 8000) {
+  const until = Date.now() + ms
+  const tick = () => {
+    if (!renderer) return
+    applyCamera()
+    draw()
+    if (Date.now() < until) requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+
+function createRenderer() {
+  renderer = new RendererCtor(canvasEl.value, structure, resources, {
+    antialias: true,
+    asyncBuild: true,
+    asyncChunkBuildTimeMs: 10,
+    // 深色天空 + 去掉暖色雾，和启动器界面一致
+    sunlight: {
+      sky: {
+        zenithColor: [0.035, 0.045, 0.07],
+        horizonColor: [0.065, 0.08, 0.11],
+        groundColor: [0.02, 0.025, 0.04],
+        sunGlowIntensity: 0,
+        stars: { enabled: false }
+      },
+      fog: { color: [0.02, 0.03, 0.05], density: 0 },
+      postProcess: { enabled: false }
+    }
+  })
+  renderer.setFOV(FOV)
+  // 关掉默认的暖色天空 / 太阳光斑，改用启动器的深色背景
+  try {
+    renderer.renderer.setClearColor(0x0b0f14, 1)
+    if (renderer.skyMesh) renderer.skyMesh.visible = false
+    if (renderer.sunDisc) {
+      if (renderer.overlayScene) renderer.overlayScene.remove(renderer.sunDisc)
+      renderer.sunDisc = null
+    }
+  } catch {
+    /* 忽略：不同版本内部字段可能变化 */
+  }
+  const baseOverlay = renderer.setOverlayVisibility.bind(renderer)
+  renderer.setOverlayVisibility = (opts) => baseOverlay({ ...(opts || {}), sunDisc: false })
+  syncViewport()
+  // 异步分块建网格：持续重绘一段时间，等所有分块的网格建完
+  kickSettle(9000)
+}
+
+function disposeRenderer() {
+  if (renderer) {
+    try {
+      renderer.dispose()
+    } catch {
+      /* 忽略 */
+    }
+    renderer = null
+  }
+  structure = null
 }
 
 /* ---------- 交互：拖拽旋转 / 右键平移 / 滚轮缩放 ---------- */
 const drag = reactive({ active: false, mode: '', lx: 0, ly: 0 })
-const ZOOM_MIN = 0.3
-const ZOOM_MAX = 4
+const ZOOM_MIN = 0.25
+const ZOOM_MAX = 5
+
+function worldPerPixel() {
+  const el = canvasEl.value
+  const h = el ? el.clientHeight || 1 : 1
+  return (2 * lastDistance * Math.tan((FOV * Math.PI) / 360)) / h
+}
 
 function onDown(e) {
   drag.active = true
@@ -523,11 +322,12 @@ function onMove(e) {
   drag.lx = e.offsetX
   drag.ly = e.offsetY
   if (drag.mode === 'pan') {
-    pan.x += dx
-    pan.y += dy
+    const k = worldPerPixel()
+    pan.x -= dx * k
+    pan.y += dy * k
   } else {
-    yaw.value += dx * 0.01
-    pitch.value = Math.max(-1.5, Math.min(1.5, pitch.value + dy * 0.01))
+    view.yaw -= dx * 0.008
+    view.pitch = Math.max(-1.35, Math.min(1.35, view.pitch + dy * 0.006))
   }
   scheduleRender()
 }
@@ -542,14 +342,14 @@ function onLeave() {
 
 function onWheel(e) {
   const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12
-  zoom.value = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom.value * factor))
+  view.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, view.zoom * factor))
   scheduleRender()
 }
 
 function resetView() {
-  yaw.value = 0.5
-  pitch.value = 0.35
-  zoom.value = 1
+  view.yaw = 0.72
+  view.pitch = 0.5
+  view.zoom = 1
   pan.x = 0
   pan.y = 0
   scheduleRender()
@@ -579,29 +379,39 @@ async function openFile() {
 
 async function loadFile(filePath) {
   const api = window.electronAPI
-  const res = await api.schematicOpen(filePath)
-  if (!res || res.success === false) {
-    info.value = null
-    model.value = null
-    flash(res && res.message ? res.message : tt('lab.schem.failed'))
-    scheduleRender()
-    return
+  loadingModel.value = true
+  try {
+    const res = await api.schematicOpen(filePath)
+    if (!res || res.success === false || res.error) {
+      info.value = null
+      disposeRenderer()
+      flash(res && res.message ? res.message : tt('lab.schem.failed'))
+      return
+    }
+    await ensureLodestone()
+    const next = buildStructure(res)
+    info.value = res
+    if (!renderer) {
+      structure = next
+      createRenderer()
+    } else {
+      structure = next
+      renderer.setStructure(next)
+      kickSettle(9000)
+    }
+    syncViewport()
+    resetView()
+  } catch (e) {
+    console.error('[SchematicTool] 渲染失败', e)
+    flash(String((e && e.message) || e))
+  } finally {
+    loadingModel.value = false
   }
-  info.value = res
-  sliceMode.value = false
-  sliceY.value = 0
-  buildModel()
-  resetView()
-  scheduleRender()
 }
 
 function clearFile() {
   info.value = null
-  model.value = null
-  sliceMode.value = false
-  sliceY.value = 0
-  capFlag.value = false
-  scheduleRender()
+  disposeRenderer()
 }
 
 /* ---------- 提示条 ---------- */
@@ -611,65 +421,36 @@ function flash(msg) {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => {
     notice.value = ''
-  }, 2400)
+  }, 2600)
 }
+
+/* ---------- 监听 ---------- */
+watch(gridLines, () => scheduleRender())
 
 /* ---------- 生命周期 ---------- */
-function onWindowResize() {
-  viewW = 0
-  viewH = 0
-  scheduleRender()
-}
-
 onMounted(() => {
-  readTheme()
-  initThree()
-  if (wrapEl.value && typeof ResizeObserver !== 'undefined') {    ro = new ResizeObserver(() => {
-      viewW = 0
-      viewH = 0
+  if (wrapEl.value && typeof ResizeObserver !== 'undefined') {
+    ro = new ResizeObserver(() => {
+      syncViewport()
       scheduleRender()
     })
     ro.observe(wrapEl.value)
   }
   window.addEventListener('resize', onWindowResize)
-  scheduleRender()
 })
+
+function onWindowResize() {
+  syncViewport()
+  scheduleRender()
+}
 
 onBeforeUnmount(() => {
   if (rafId) cancelAnimationFrame(rafId)
   clearTimeout(noticeTimer)
   if (ro) ro.disconnect()
   window.removeEventListener('resize', onWindowResize)
-  disposeVoxelMesh()
-  disposeGrid()
-  if (renderer) {
-    renderer.dispose()
-    renderer = null
-  }
-  sceneReady = false
+  disposeRenderer()
 })
-
-/* ---------- 监听 ---------- */
-// 新模型 / 切片变化：重建实例化体素
-watch(
-  () => model.value,
-  () => {
-    rebuildVoxelMesh()
-    scheduleRender()
-  }
-)
-watch(
-  () => [sliceMode.value, sliceY.value],
-  () => {
-    rebuildVoxelMesh()
-    scheduleRender()
-  }
-)
-// 视角 / 投影 / 网格变化：只更新相机
-watch(
-  () => [projection.value, gridLines.value, yaw.value, pitch.value, zoom.value, pan.x, pan.y],
-  () => scheduleRender()
-)
 </script>
 
 <style scoped>
@@ -696,9 +477,6 @@ watch(
 .st-field-grow {
   flex: 1;
   min-width: 200px;
-}
-.st-field-slider {
-  min-width: 120px;
 }
 .st-label {
   font-size: 12px;
@@ -730,16 +508,6 @@ watch(
 .st-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.st-seg {
-  display: inline-flex;
-  gap: 6px;
-}
-.st-seg-full {
-  width: 100%;
-}
-.st-seg-full .st-seg-btn {
-  flex: 1;
-}
 
 /* ---------- 主体布局 ---------- */
 .st-main {
@@ -762,6 +530,7 @@ watch(
   width: 100%;
   height: 100%;
   cursor: grab;
+  background: transparent;
 }
 .st-canvas:active {
   cursor: grabbing;
@@ -773,18 +542,6 @@ watch(
   transform: translate(-50%, -50%);
   font-size: 13px;
   color: var(--text-muted);
-  pointer-events: none;
-}
-.st-cap {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  color: var(--text);
-  background: rgba(var(--surface-alt-rgb), 0.9);
-  border: 1px solid rgba(var(--border-rgb), 0.9);
   pointer-events: none;
 }
 .st-trunc {
@@ -892,5 +649,25 @@ watch(
   display: flex;
   justify-content: space-between;
   font-size: 12px;
+}
+.st-engine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.st-engine-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+.st-engine-tag {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(var(--border-rgb), 0.9);
+  color: var(--text-muted);
+}
+.st-engine-hint {
+  font-size: 11px;
+  line-height: 1.5;
 }
 </style>

@@ -1,40 +1,51 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-06T11:02:32Z",
+  "updatedAt": "2026-12-08T10:27:23Z",
   "latest": {
-    "version": "1.0.1.20",
-    "versionCode": 21,
-    "date": "2026-12-06",
+    "version": "1.0.1.21",
+    "versionCode": 22,
+    "date": "2026-12-08",
     "channel": "stable",
     "mandatory": false,
-    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.20",
+    "releaseUrl": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/tag/v1.0.1.21",
     "notes": [
-      "移动端下载提速：4MB 以上文件自动分 4 段并发（实测 41MB 的版本 jar 走分片完成），同时下载文件数提升到 6；修复 piston-data 镜像域名拼写错误（之前游戏本体 jar 走的是官方源）",
-      "移动端可自定义游戏目录：设置 → 游戏目录 支持浏览逐级选择（含「上级目录」）、新建文件夹、手动输入；保存前校验可写，外部目录需要「所有文件访问权限」，设置页提供一键跳转",
-      "修复设置页「浏览」按钮被输入框挤成一条缝的问题",
-      "游戏目录设置在重启后保持；已有数据不会自动迁移"
+      "「3D 投影工坊」整套渲染换成开源库 Lodestone（MIT）：方块模型、纹理图集、分块网格、遮挡剔除、透明与自发光都由它负责，默认资源包（约 2.9MB）已内置进安装包，不联网、不嵌网页",
+      "投影工坊界面重做：去掉等距/透视切换与分层切片，保留拖拽旋转、滚轮缩放、右键平移、网格开关、重置视角；深色背景与启动器一致",
+      "投影文件解析（.litematic / .schematic / .schem / .nbt）仍由主进程完成，解析后转成 Lodestone Structure；README 增加开源组件清单",
+      "本次 Android 包同步构建（APK 内的实验室仍是占位实现，投影工坊暂无手机端文件选择入口）"
     ],
     "downloads": {
       "android": {
         "x86_64": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.20/AL-PE-1.0.1.20-x86_64.apk",
-          "size": 179635899,
-          "sha1": "0547547d15c65117b8f28055fc59d5358e096576"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.21/AL-PE-1.0.1.21-x86_64.apk",
+          "size": 181175131,
+          "sha1": "f78258fbf1e921f5226538d59082b68bfb1584c2"
         },
         "arm64-v8a": {
-          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.20/AL-PE-1.0.1.20-arm64-v8a.apk",
-          "size": 180526772,
-          "sha1": "861128476545773cc20e655f6f530cf9f6272ad0"
+          "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.21/AL-PE-1.0.1.21-arm64-v8a.apk",
+          "size": 182066008,
+          "sha1": "60a42d0fcea28b1604e2e7892f8df6dbf828a382"
         }
       },
       "windows": {
-        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.20/AL-PE-1.0.1.20-win-x64.exe",
-        "size": 164664602,
-        "sha1": "5a757e6373720b33a706ec4b4c9f98f1b5fb97cb"
+        "url": "https://github.com/AuroraGamesStudio/Allay-Launcher/releases/download/v1.0.1.21/AL-PE-1.0.1.21-win-x64.exe",
+        "size": 170745925,
+        "sha1": "dc1b7bfa8ceb062cb198ed6c17d0d81f56a0d7e3"
       }
     }
   },
   "history": [
+    {
+      "version": "1.0.1.21",
+      "versionCode": 22,
+      "date": "2026-12-08",
+      "notes": [
+        "「3D 投影工坊」整套渲染换成开源库 Lodestone（MIT）：方块模型、纹理图集、分块网格、遮挡剔除、透明与自发光都由它负责，默认资源包（约 2.9MB）已内置进安装包，不联网、不嵌网页",
+        "投影工坊界面重做：去掉等距/透视切换与分层切片，保留拖拽旋转、滚轮缩放、右键平移、网格开关、重置视角；深色背景与启动器一致",
+        "投影文件解析（.litematic / .schematic / .schem / .nbt）仍由主进程完成，解析后转成 Lodestone Structure；README 增加开源组件清单",
+        "本次 Android 包同步构建（APK 内的实验室仍是占位实现，投影工坊暂无手机端文件选择入口）"
+      ]
+    },
     {
       "version": "1.0.1.20",
       "versionCode": 21,
